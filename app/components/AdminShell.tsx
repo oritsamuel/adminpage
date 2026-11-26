@@ -10,7 +10,7 @@ const navigation = [
   { label: "Overview", href: "/", number: "01" },
   { label: "HB UGC", href: "/UGC", number: "02" },
   { label: "Waiter Management", href: "/waiterManagement", number: "03" },
-  { label: "Event Dashboard", href: "/eventManagement", number: "04" },
+  { label: "Event Management", href: "/eventManagement", number: "04" },
   { label: "HB website", href: "/HBWebsite", number: "05" },
   { label: "Settings", href: "/Settings", number: "06" },
 
@@ -24,12 +24,17 @@ export default function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [ugcOpen, setUgcOpen] = useState(pathname.startsWith("/UGC"));
+  const [eventManagementOpen, setEventManagementOpen] = useState(pathname.startsWith("/eventManagement"));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [account, setAccount] = useState<AdminAccount | null>(null);
   const [checkingSession, setCheckingSession] = useState(pathname !== "/login");
   const compactSidebar = sidebarCollapsed && !mobileNavOpen;
-  const activePageTitle = pathname.startsWith("/UGC/orders")
+  const activePageTitle = pathname.startsWith("/eventManagement/companies")
+    ? "Companies"
+    : pathname.startsWith("/eventManagement")
+      ? "Event Management"
+      : pathname.startsWith("/UGC/orders")
     ? "Orders"
     : pathname.startsWith("/UGC/commission")
       ? "Commission"
@@ -173,6 +178,28 @@ export default function AdminShell({ children }: AdminShellProps) {
                         <div className="ml-9 mt-1 space-y-1 border-l border-[#cbd8d4] pl-3">
                           <Link href="/UGC/orders" onClick={() => { setUgcOpen(true); closeMobileNav(); }} className={`block rounded-lg px-3 py-2 text-xs transition-colors ${pathname.startsWith("/UGC/orders") ? "bg-[#183c3d] font-semibold text-white shadow-[0_4px_10px_rgba(24,60,61,0.12)]" : "text-[#607071] hover:bg-white hover:text-[#183c3d]"}`}>Orders</Link>
                           <Link href="/UGC/commission" onClick={() => { setUgcOpen(true); closeMobileNav(); }} className={`block rounded-lg px-3 py-2 text-xs transition-colors ${pathname.startsWith("/UGC/commission") ? "bg-[#183c3d] font-semibold text-white shadow-[0_4px_10px_rgba(24,60,61,0.12)]" : "text-[#607071] hover:bg-white hover:text-[#183c3d]"}`}>Commission</Link>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                if (item.href === "/eventManagement") {
+                  return (
+                    <div key={item.label}>
+                      <div className="flex items-center gap-1">
+                        <Link href={item.href} onClick={() => { setEventManagementOpen(true); closeMobileNav(); }} className={`${className} ${compactSidebar ? "justify-center" : "flex-1"}`} title={compactSidebar ? item.label : undefined}>
+                          <span className={numberClassName}>{item.number}</span>
+                          {!compactSidebar && item.label}
+                        </Link>
+                        {!compactSidebar && <button type="button" onClick={() => setEventManagementOpen((open) => !open)} className="grid h-11 w-8 place-items-center rounded-xl text-[#607071] hover:bg-white hover:text-[#183c3d]" aria-label={`${eventManagementOpen ? "Collapse" : "Expand"} Event Management menu`}>
+                          <span className={`text-xs transition-transform ${eventManagementOpen ? "rotate-180" : ""}`}>⌄</span>
+                        </button>}
+                      </div>
+                      {eventManagementOpen && !compactSidebar && (
+                        <div className="ml-9 mt-1 space-y-1 border-l border-[#cbd8d4] pl-3">
+                          <Link href="/eventManagement" onClick={() => { setEventManagementOpen(true); closeMobileNav(); }} className={`block rounded-lg px-3 py-2 text-xs transition-colors ${pathname === "/eventManagement" ? "bg-[#183c3d] font-semibold text-white shadow-[0_4px_10px_rgba(24,60,61,0.12)]" : "text-[#607071] hover:bg-white hover:text-[#183c3d]"}`}>Tickets</Link>
+                          <Link href="/eventManagement/companies" onClick={() => { setEventManagementOpen(true); closeMobileNav(); }} className={`block rounded-lg px-3 py-2 text-xs transition-colors ${pathname.startsWith("/eventManagement/companies") ? "bg-[#183c3d] font-semibold text-white shadow-[0_4px_10px_rgba(24,60,61,0.12)]" : "text-[#607071] hover:bg-white hover:text-[#183c3d]"}`}>Companies</Link>
                         </div>
                       )}
                     </div>
