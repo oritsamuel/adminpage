@@ -57,6 +57,11 @@ type OrganizerGroup = {
   status: boolean | null;
 };
 
+type CompanyAdmin = {
+  name: string;
+  phone: string;
+};
+
 function extractOptionList(payload: unknown, kind: 'company' | 'branch'): { id: string; name: string }[] {
   const root = payload && typeof payload === 'object' ? payload as Record<string, unknown> : null;
   const candidateCollections = [
@@ -161,6 +166,9 @@ export default function EventManagement() {
   const [ticketPage, setTicketPage] = useState(1);
   const [selectedOrganizer, setSelectedOrganizer] = useState<string | null>(null);
   const [selectedOrganizerDetails, setSelectedOrganizerDetails] = useState<OrganizerGroup | null>(null);
+  const [companyAdmins, setCompanyAdmins] = useState<CompanyAdmin[]>([]);
+  const [isLoadingCompanyAdmins, setIsLoadingCompanyAdmins] = useState(false);
+  const [companyAdminsError, setCompanyAdminsError] = useState('');
   const [selectedAdminOrganizer, setSelectedAdminOrganizer] = useState<{ id: string; name: string; branchId: string; branchName: string } | null>(null);
   const [adminFullName, setAdminFullName] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
@@ -531,6 +539,51 @@ export default function EventManagement() {
     } catch (err) {
       console.error('Redemption error:', err);
       alert('Failed to redeem ticket');
+    }
+  };
+
+  const openOrganizerDetails = async (group: OrganizerGroup) => {
+    setSelectedOrganizerDetails(group);
+    setCompanyAdmins([]);
+    setCompanyAdminsError('');
+    if (!group.organizerId) {
+      setCompanyAdminsError('Company ID is not available.');
+      return;
+    }
+
+    setIsLoadingCompanyAdmins(true);
+    try {
+      const response = await fetch(`/eventManagement/api/companies/${encodeURIComponent(group.organizerId)}/admins`, { cache: 'no-store' });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(getApiError(payload, 'Unable to load admins.', response.status));
+
+      const root = payload && typeof payload === 'object' ? payload as Record<string, unknown> : null;
+      const candidates = Array.isArray(payload)
+        ? payload
+        : Array.isArray(root?.data)
+          ? root.data
+          : Array.isArray(root?.items)
+            ? root.items
+            : Array.isArray(root?.value)
+              ? root.value
+              : Array.isArray(root?.admins)
+                ? root.admins
+                : [];
+
+      const admins = candidates.flatMap((candidate): CompanyAdmin[] => {
+        if (!candidate || typeof candidate !== 'object') return [];
+        const item = candidate as Record<string, unknown>;
+        const name = [item.fullName, item.full_name, item.name, item.adminName, item.displayName, item.username]
+          .find((value): value is string => typeof value === 'string' && value.trim().length > 0)?.trim() ?? '';
+        const phone = [item.phone, item.phoneNumber, item.mobile, item.mobileNumber, item.number, item.cellPhone]
+          .find((value): value is string => typeof value === 'string' && value.trim().length > 0)?.trim() ?? '';
+        return name || phone ? [{ name: name || '—', phone: phone || '—' }] : [];
+      });
+      setCompanyAdmins(admins);
+    } catch (loadError) {
+      setCompanyAdminsError(loadError instanceof Error ? loadError.message : 'Unable to load admins.');
+    } finally {
+      setIsLoadingCompanyAdmins(false);
     }
   };
 
@@ -1038,7 +1091,7 @@ export default function EventManagement() {
                                   className="btn organizer-details-button"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    setSelectedOrganizerDetails(group);
+                                    void openOrganizerDetails(group);
                                   }}
                                 >
                                   Details
@@ -1414,79 +1467,82 @@ export default function EventManagement() {
       )}
 
       {selectedOrganizerDetails && (
-        <div className="modal-overlay" onClick={() => setSelectedOrganizerDetails(null)}>
+        <div className="modal-overlay" style={{ backdropFilter: 'blur(5px)', background: 'rgba(15, 23, 42, 0.48)' }} onClick={() => setSelectedOrganizerDetails(null)}>
           <div
             className="modal-panel organizer-company-details-modal"
+            style={{ width: 'min(94vw, 39rem)', maxWidth: '39rem', overflow: 'hidden', border: '1px solid #e2e8f0', borderRadius: '12px', background: '#ffffff', boxShadow: '0 24px 70px rgba(15, 23, 42, 0.22)' }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="organizer-company-details-title"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="modal-header">
+            <div className="modal-header" style={{ minHeight: '84px', borderBottom: '1px solid #eef2f7', background: 'linear-gradient(135deg, #ffffff 0%, #faf7f7 100%)', padding: '16px 18px' }}>
               <div>
-                <h2 className="modal-title" id="organizer-company-details-title">{selectedOrganizerDetails.organizer}</h2>
-                <p className="organizer-company-details-subtitle">Company details</p>
+                <h2 className="modal-title" id="organizer-company-details-title" style={{ margin: 0, color: '#172033', fontSize: '20px', fontWeight: 800 }}>{selectedOrganizerDetails.organizer}</h2>
+                <p className="organizer-company-details-subtitle" style={{ margin: '4px 0 0', color: '#8b182c', fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Company details</p>
               </div>
-              <button className="modal-close" type="button" onClick={() => setSelectedOrganizerDetails(null)} aria-label="Close company details">
+              <button className="modal-close" type="button" onClick={() => setSelectedOrganizerDetails(null)} aria-label="Close company details" style={{ display: 'grid', width: '36px', height: '36px', placeItems: 'center', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#ffffff', color: '#64748b', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)' }}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
               </button>
             </div>
-            <div className="organizer-company-details-body">
-              <div className="organizer-company-detail-stats">
-                <div>
-                  <span>Admins</span>
-                  <strong>{selectedOrganizerDetails.admins ?? '—'}</strong>
+
+            <div className="organizer-company-details-body" style={{ display: 'grid', gap: '16px', padding: '18px', background: '#fbfdff' }}>
+              <div className="organizer-company-detail-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'flex', minHeight: '100px', flexDirection: 'column', justifyContent: 'space-between', border: '1px solid #e2e8f0', borderLeft: '3px solid #8b182c', borderRadius: '10px', padding: '16px', background: '#ffffff', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.055)' }}>
+                  <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Tickets Booked</span>
+                  <strong style={{ color: '#172033', fontSize: '24px', lineHeight: 1 }}>{selectedOrganizerDetails.ticketCount}</strong>
                 </div>
-                <div>
-                  <span>Tickets Booked</span>
-                  <strong>{selectedOrganizerDetails.ticketCount}</strong>
-                </div>
-                <div>
-                  <span>Company Status</span>
-                  <strong className={selectedOrganizerDetails.status === true ? 'company-detail-active' : selectedOrganizerDetails.status === false ? 'company-detail-inactive' : ''}>
+                <div style={{ display: 'flex', minHeight: '100px', flexDirection: 'column', justifyContent: 'space-between', border: '1px solid #e2e8f0', borderLeft: '3px solid #8b182c', borderRadius: '10px', padding: '16px', background: '#ffffff', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.055)' }}>
+                  <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Company Status</span>
+                  <strong style={{ color: selectedOrganizerDetails.status === true ? '#15803d' : selectedOrganizerDetails.status === false ? '#b91c1c' : '#64748b', fontSize: '18px', lineHeight: 1 }}>
                     {selectedOrganizerDetails.status === true ? 'Active' : selectedOrganizerDetails.status === false ? 'Inactive' : 'Not provided'}
                   </strong>
                 </div>
               </div>
 
-              <section className="organizer-company-detail-section">
-                <h3>Company Information</h3>
-                <dl>
-                  <div><dt>Company ID</dt><dd>{selectedOrganizerDetails.organizerId || '—'}</dd></div>
-                  <div><dt>Branch</dt><dd>{selectedOrganizerDetails.branchNames.join(', ') || 'No branch provided'}</dd></div>
+              <section className="organizer-company-detail-section" style={{ border: '1px solid #e7edf4', borderRadius: '10px', padding: '14px', background: '#ffffff', boxShadow: '0 4px 14px rgba(15, 23, 42, 0.035)' }}>
+                <h3 style={{ margin: '0 0 12px', color: '#172033', fontSize: '14px', fontWeight: 800 }}>Company Information</h3>
+                <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', margin: 0 }}>
+                  <div style={{ border: '1px solid #edf1f5', borderRadius: '8px', padding: '12px', background: '#f8fafc' }}><dt style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, textTransform: 'uppercase' }}>Company ID</dt><dd style={{ margin: '4px 0 0', color: '#334155', fontSize: '13px', fontWeight: 700 }}>{selectedOrganizerDetails.organizerId || '—'}</dd></div>
+                  <div style={{ border: '1px solid #edf1f5', borderRadius: '8px', padding: '12px', background: '#f8fafc' }}><dt style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, textTransform: 'uppercase' }}>Branch</dt><dd style={{ margin: '4px 0 0', color: '#334155', fontSize: '13px', fontWeight: 700 }}>{selectedOrganizerDetails.branchNames.join(', ') || 'No branch provided'}</dd></div>
                 </dl>
               </section>
 
-              <section className="organizer-company-detail-section">
-                <h3>Event Tickets</h3>
-                {selectedOrganizerDetails.transactions.length > 0 ? (
-                  <div className="organizer-company-ticket-list">
-                    {selectedOrganizerDetails.transactions.map((transaction) => (
-                      <article className="organizer-company-ticket-card" key={transaction.id}>
-                        <div className="organizer-company-ticket-main">
-                          <strong>{transaction.customerName}</strong>
-                          <span>{transaction.customerContact || 'No contact'}</span>
-                          <span>{transaction.eventName} · {formatDateTime(transaction.bookingDateTime)}</span>
-                          <small>Voucher: {transaction.voucherCode || '—'}</small>
-                        </div>
-                        <div className="organizer-company-ticket-side">
-                          <strong>{transaction.quantity} {transaction.quantity === 1 ? 'ticket' : 'tickets'}</strong>
-                          <span>{transaction.totalPrice.toFixed(2)} ETB</span>
-                          {getStatusBadge(transaction.status)}
-                          <button type="button" className="btn btn-view" onClick={() => setSelectedTicket(transaction)}>View</button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
+              <section className="organizer-company-detail-section" style={{ border: '1px solid #e7edf4', borderRadius: '10px', padding: '14px', background: '#ffffff', boxShadow: '0 4px 14px rgba(15, 23, 42, 0.035)' }}>
+                <h3 style={{ margin: '0 0 12px', color: '#172033', fontSize: '14px', fontWeight: 800 }}>Admins</h3>
+                {isLoadingCompanyAdmins ? (
+                  <p style={{ margin: 0, color: '#64748b', fontSize: '13px' }}>Loading admins...</p>
+                ) : companyAdminsError ? (
+                  <p style={{ margin: 0, border: '1px solid #fecaca', borderRadius: '8px', padding: '12px', background: '#fef2f2', color: '#b42318', fontSize: '13px' }}>{companyAdminsError}</p>
                 ) : (
-                  <p className="organizer-company-no-tickets">No ticket transactions are available for this company.</p>
+                  <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#ffffff' }}>
+                    <table style={{ width: '100%', minWidth: '0', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ padding: '12px', borderBottom: '1px solid #e2e8f0', background: '#f1f5f9', color: '#64748b', fontSize: '11px', textAlign: 'left', textTransform: 'uppercase' }}>Name</th>
+                          <th style={{ padding: '12px', borderBottom: '1px solid #e2e8f0', background: '#f1f5f9', color: '#64748b', fontSize: '11px', textAlign: 'left', textTransform: 'uppercase' }}>Phone</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {companyAdmins.length > 0 ? companyAdmins.map((admin) => (
+                          <tr key={`${admin.name}-${admin.phone}`}>
+                            <td style={{ height: '52px', padding: '12px', borderTop: '1px solid #eef2f7', color: '#334155', fontSize: '13px', fontWeight: 600 }}>{admin.name}</td>
+                            <td style={{ height: '52px', padding: '12px', borderTop: '1px solid #eef2f7', color: '#334155', fontSize: '13px' }}>{admin.phone}</td>
+                          </tr>
+                        )) : (
+                          <tr><td colSpan={2} style={{ padding: '16px', color: '#64748b', fontSize: '13px', textAlign: 'center' }}>No admins assigned yet.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </section>
             </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-view" onClick={() => setSelectedOrganizerDetails(null)}>Close</button>
+
+            <div className="modal-footer" style={{ justifyContent: 'flex-end', borderTop: '1px solid #eef2f7', background: '#ffffff', padding: '12px 18px' }}>
+              <button type="button" className="btn btn-view" onClick={() => setSelectedOrganizerDetails(null)} style={{ minWidth: '88px', minHeight: '39px', border: '1px solid #dbe3ec', borderRadius: '8px', background: '#ffffff', color: '#475569', fontWeight: 700 }}>Close</button>
             </div>
           </div>
         </div>
