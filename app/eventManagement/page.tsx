@@ -88,6 +88,15 @@ function extractOptionList(payload: unknown, kind: 'company' | 'branch'): { id: 
   });
 }
 
+function encodeBase64Url(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
 function getApiError(payload: unknown, fallback: string, status?: number) {
   if (!payload || typeof payload !== 'object') {
     if (status === 401) return 'The server-configured Hulubeje bearer token is invalid or expired.';
@@ -177,6 +186,16 @@ export default function EventManagement() {
   const [adminSuccess, setAdminSuccess] = useState('');
   const [isAddingAdmin, setIsAddingAdmin] = useState(false);
   const [isAddCompanyOpen, setIsAddCompanyOpen] = useState(false);
+  const [isGenerateEventLinkOpen, setIsGenerateEventLinkOpen] = useState(false);
+  const [eventLinkCompanyOptions, setEventLinkCompanyOptions] = useState<CompanyOption[]>([]);
+  const [eventLinkBranchOptions, setEventLinkBranchOptions] = useState<BranchOption[]>([]);
+  const [eventLinkCompanyId, setEventLinkCompanyId] = useState('');
+  const [eventLinkBranchId, setEventLinkBranchId] = useState('');
+  const [isLoadingEventLinkCompanies, setIsLoadingEventLinkCompanies] = useState(false);
+  const [isLoadingEventLinkBranches, setIsLoadingEventLinkBranches] = useState(false);
+  const [eventLinkError, setEventLinkError] = useState('');
+  const [generatedEventLink, setGeneratedEventLink] = useState('');
+  const [isEventLinkCopied, setIsEventLinkCopied] = useState(false);
   const [companyOptions, setCompanyOptions] = useState<CompanyOption[]>([]);
   const [branchOptions, setBranchOptions] = useState<BranchOption[]>([]);
   const [companyId, setCompanyId] = useState('');
@@ -264,6 +283,82 @@ export default function EventManagement() {
     } finally {
       setIsLoadingCompanyOptions(false);
     }
+  };
+
+  const openGenerateEventLink = async () => {
+    setEventLinkError('');
+    setGeneratedEventLink('');
+    setIsEventLinkCopied(false);
+    setEventLinkCompanyId('');
+    setEventLinkBranchId('');
+    setEventLinkBranchOptions([]);
+    setIsGenerateEventLinkOpen(true);
+    setIsLoadingEventLinkCompanies(true);
+    try {
+      const response = await fetch('/api/auth/merchants', { cache: 'no-store' });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(getApiError(payload, 'Unable to load companies.', response.status));
+      setEventLinkCompanyOptions(extractOptionList(payload, 'company'));
+    } catch (loadError) {
+      setEventLinkCompanyOptions([]);
+      setEventLinkError(loadError instanceof Error ? loadError.message : 'Unable to load companies.');
+    } finally {
+      setIsLoadingEventLinkCompanies(false);
+    }
+  };
+
+  const loadEventLinkBranches = async (merchantId: string) => {
+    setEventLinkBranchId('');
+    setEventLinkBranchOptions([]);
+    setGeneratedEventLink('');
+    setIsEventLinkCopied(false);
+    if (!merchantId) return;
+
+    setIsLoadingEventLinkBranches(true);
+    setEventLinkError('');
+    try {
+      const response = await fetch(`/api/auth/merchants/${encodeURIComponent(merchantId)}/branches`, { cache: 'no-store' });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(getApiError(payload, 'Unable to load branch options.', response.status));
+      setEventLinkBranchOptions(extractOptionList(payload, 'branch'));
+    } catch (loadError) {
+      setEventLinkError(loadError instanceof Error ? loadError.message : 'Unable to load branch options.');
+    } finally {
+      setIsLoadingEventLinkBranches(false);
+    }
+  };
+
+  const generateEventLink = async () => {
+    if (!eventLinkCompanyId || !eventLinkBranchId) {
+      setEventLinkError('Please choose both the company and branch.');
+      return;
+    }
+
+    const linkUrl = new URL('https://event-admin-pi.vercel.app');
+    linkUrl.searchParams.set('data', encodeBase64Url(JSON.stringify({
+      companyId: eventLinkCompanyId,
+      branchId: eventLinkBranchId,
+    })));
+    const link = linkUrl.toString();
+    setGeneratedEventLink(link);
+    setIsEventLinkCopied(false);
+    setEventLinkError('');
+    try {
+      await navigator.clipboard.writeText(link);
+      setIsEventLinkCopied(true);
+    } catch {
+      setEventLinkError('The link was created, but could not be copied. Copy it from the field below.');
+    }
+  };
+
+  const closeGenerateEventLink = () => {
+    setIsGenerateEventLinkOpen(false);
+    setEventLinkCompanyId('');
+    setEventLinkBranchId('');
+    setEventLinkBranchOptions([]);
+    setGeneratedEventLink('');
+    setIsEventLinkCopied(false);
+    setEventLinkError('');
   };
 
   const handleCompanySearchSelect = async (company: CompanyOption) => {
@@ -896,6 +991,15 @@ export default function EventManagement() {
                   <span aria-hidden="true">+</span>
                   Add Company
                 </button>}
+                {isCompaniesView && <button
+                  type="button"
+                  className="btn flex items-center gap-2 px-3 py-2"
+                  onClick={() => void openGenerateEventLink()}
+                  aria-label="Generate event link"
+                >
+                  <span aria-hidden="true">↗</span>
+                  Generate Link
+                </button>}
                 {!isCompaniesView && <>
                 <button
                   type="button"
@@ -1382,6 +1486,96 @@ export default function EventManagement() {
               }} disabled={isCreatingCompany} className="h-[54px] flex-1 rounded-[14px] border border-[#d7d1ce] bg-[#f7f3f1] text-[18px] font-semibold text-[#2d2a28]">Cancel</button>
               <button type="button" onClick={() => void createCompany()} disabled={isCreatingCompany} className="h-[54px] flex-1 rounded-[14px] bg-[#6b1b3d] text-[18px] font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.08)] disabled:cursor-wait disabled:opacity-60">
                 {isCreatingCompany ? 'Creating...' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isGenerateEventLinkOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeGenerateEventLink();
+          }}
+        >
+          <div
+            className="w-full max-w-[520px] rounded-[18px] border border-[#ded8d5] bg-[#f3f0ee] p-5 shadow-[0_20px_60px_rgba(10,10,12,0.18)]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="generate-event-link-title"
+          >
+            <h2 className="mb-7 text-[28px] font-bold text-[#201e1d]" id="generate-event-link-title">Generate Event Link</h2>
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="event-link-company" className="mb-2 block text-[16px] font-medium text-[#2f2b29]">Company</label>
+                <select
+                  id="event-link-company"
+                  value={eventLinkCompanyId}
+                  onChange={(event) => {
+                    const nextCompanyId = event.target.value;
+                    setEventLinkCompanyId(nextCompanyId);
+                    void loadEventLinkBranches(nextCompanyId);
+                  }}
+                  disabled={isLoadingEventLinkCompanies || !eventLinkCompanyOptions.length}
+                  className="h-[54px] w-full rounded-[14px] border border-[#d8d1ce] bg-[#efeeed] px-4 text-[18px] text-[#2f2b29] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="">{isLoadingEventLinkCompanies ? 'Loading companies...' : 'Select a company'}</option>
+                  {eventLinkCompanyOptions.map((company) => (
+                    <option key={company.id} value={company.id}>{company.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="event-link-branch" className="mb-2 block text-[16px] font-medium text-[#2f2b29]">Branch</label>
+                <select
+                  id="event-link-branch"
+                  value={eventLinkBranchId}
+                  onChange={(event) => {
+                    setEventLinkBranchId(event.target.value);
+                    setGeneratedEventLink('');
+                    setIsEventLinkCopied(false);
+                  }}
+                  disabled={!eventLinkCompanyId || isLoadingEventLinkBranches || !eventLinkBranchOptions.length}
+                  className="h-[54px] w-full rounded-[14px] border border-[#d8d1ce] bg-[#efeeed] px-4 text-[18px] text-[#2f2b29] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="">{isLoadingEventLinkBranches ? 'Loading branches...' : 'Select a branch'}</option>
+                  {eventLinkBranchOptions.map((branch) => (
+                    <option key={branch.id} value={branch.id}>{branch.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {eventLinkError && <div className="mt-4 rounded-[10px] bg-[#f9e8e8] px-3 py-2 text-sm text-[#8a2d2d]" role="alert">{eventLinkError}</div>}
+            {generatedEventLink && (
+              <div className="mt-4">
+                <label htmlFor="generated-event-link" className="mb-2 block text-[14px] font-medium text-[#2f2b29]">
+                  {isEventLinkCopied ? 'Link copied' : 'Generated link'}
+                </label>
+                <input
+                  id="generated-event-link"
+                  value={generatedEventLink}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="h-[46px] w-full rounded-[10px] border border-[#d8d1ce] bg-white px-3 text-[14px] text-[#2f2b29] outline-none"
+                />
+              </div>
+            )}
+            <div className="mt-7 flex items-center gap-4">
+              <button
+                type="button"
+                onClick={closeGenerateEventLink}
+                className="h-[54px] flex-1 rounded-[14px] border border-[#d7d1ce] bg-[#f7f3f1] text-[18px] font-semibold text-[#2d2a28]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => void generateEventLink()}
+                disabled={!eventLinkCompanyId || !eventLinkBranchId}
+                className="h-[54px] flex-1 rounded-[14px] bg-[#6b1b3d] text-[18px] font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.08)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Generate Link
               </button>
             </div>
           </div>
