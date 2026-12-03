@@ -110,6 +110,14 @@ export function writeAccounts(accounts: AdminAccount[]) {
     localStorage.setItem(accountStorageKey, JSON.stringify(accounts));
 }
 
+export function getUserAuthHeaders(includeContentType = false): Record<string, string> {
+    const token = typeof window === "undefined" ? null : window.localStorage.getItem("token");
+    return {
+        ...(includeContentType ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+}
+
 export function pageForPath(pathname: string): AppPageId | null {
     if (pathname.startsWith("/UGC")) return "ugc";
     if (pathname.startsWith("/waiterManagement")) return "waiterManagement";
@@ -118,9 +126,6 @@ export function pageForPath(pathname: string): AppPageId | null {
     return null;
 }
 
-export function canAccessPath(account: AdminAccount, pathname: string) {
-    if (pathname === "/" || pathname === "/Settings") return true;
-    if (account.role === "Super Admin" || account.role === "Admin") return true;
-    const page = pageForPath(pathname);
-    return page !== null && account.pages.includes(page);
+export function canAccessPath(_account: AdminAccount, pathname: string) {
+    return pathname === "/" || pathname === "/Settings" || pageForPath(pathname) !== null;
 }

@@ -2,6 +2,7 @@
 
 import { QRCodeCanvas } from "qrcode.react";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { getUserAuthHeaders } from "../auth/accessControl";
 import { type AdminListItem, type AdminStatusMap, type BranchRecord, buildTippingUrl } from "./branchRepository";
 
 type ModalType = "add" | "admin" | "qr" | "details" | null;
@@ -46,7 +47,7 @@ type BranchOption = {
 
 function getApiError(payload: unknown, fallback: string, status?: number) {
   if (!payload || typeof payload !== "object") {
-    if (status === 401) return "The server-configured Hulubeje bearer token is invalid or expired.";
+    if (status === 401) return "Your Hulubeje login token is missing, invalid, or expired. Please sign in again.";
     if (status === 403) return "Your account is not authorized to manage waiter tips.";
     return fallback;
   }
@@ -439,6 +440,7 @@ export default function WaiterManagement() {
     try {
       const response = await fetch("/api/waiter-tips/company", {
         cache: "no-store",
+        headers: getUserAuthHeaders(),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(getApiError(payload, "Unable to load merchants.", response.status));
@@ -613,7 +615,7 @@ export default function WaiterManagement() {
     try {
       const response = await fetch("/api/waiter-tips/company", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getUserAuthHeaders(true),
         body: JSON.stringify({
           companyCode,
           branchCode,
@@ -654,7 +656,7 @@ export default function WaiterManagement() {
     try {
       const response = await fetch(`/api/waiter-tips/companies/${companyKey}/admins`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getUserAuthHeaders(true),
         body: JSON.stringify({ fullName, phone, remark }),
       });
       const payload: unknown = await response.json().catch(() => null);
@@ -707,7 +709,7 @@ export default function WaiterManagement() {
       try {
         const response = await fetch(`/api/waiter-tips/${companyId}/${adminToToggle.id}/${nextAction}`, {
           method,
-          headers: { "Content-Type": "application/json" },
+          headers: getUserAuthHeaders(true),
           body: JSON.stringify({}),
         });
         const payload: unknown = await response.json().catch(() => null);
@@ -775,7 +777,7 @@ export default function WaiterManagement() {
     }
 
     try {
-      const response = await fetch(`/api/waiter-tips/companies/${companyKey}/admins`, { cache: "no-store" });
+      const response = await fetch(`/api/waiter-tips/companies/${companyKey}/admins`, { cache: "no-store", headers: getUserAuthHeaders() });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         const message = getApiError(payload, "Unable to load admins.", response.status);

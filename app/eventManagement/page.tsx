@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Fragment, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { getUserAuthHeaders } from "../auth/accessControl";
 
 type TicketTransaction = {
   id: string;
@@ -173,7 +174,6 @@ export default function EventManagement() {
   const [cameraReady, setCameraReady] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [ticketPage, setTicketPage] = useState(1);
-  const [selectedOrganizer, setSelectedOrganizer] = useState<string | null>(null);
   const [selectedOrganizerDetails, setSelectedOrganizerDetails] = useState<OrganizerGroup | null>(null);
   const [companyAdmins, setCompanyAdmins] = useState<CompanyAdmin[]>([]);
   const [isLoadingCompanyAdmins, setIsLoadingCompanyAdmins] = useState(false);
@@ -381,7 +381,7 @@ export default function EventManagement() {
     try {
       const response = await fetch('/eventManagement/api/company', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getUserAuthHeaders(true),
         body: JSON.stringify({
           companyCode: Number(companyId),
           branchCode: Number(branchId),
@@ -408,7 +408,7 @@ export default function EventManagement() {
 
     async function fetchOrganizerCompanies() {
       try {
-        const response = await fetch(`/eventManagement/api/company?t=${Date.now()}`, { cache: 'no-store' });
+        const response = await fetch(`/eventManagement/api/company?t=${Date.now()}`, { cache: 'no-store', headers: getUserAuthHeaders() });
         const payload: unknown = await response.json().catch(() => null);
         if (!response.ok) throw new Error(getApiError(payload, 'Unable to load event companies.', response.status));
 
@@ -648,7 +648,7 @@ export default function EventManagement() {
 
     setIsLoadingCompanyAdmins(true);
     try {
-      const response = await fetch(`/eventManagement/api/companies/${encodeURIComponent(group.organizerId)}/admins`, { cache: 'no-store' });
+      const response = await fetch(`/eventManagement/api/companies/${encodeURIComponent(group.organizerId)}/admins`, { cache: 'no-store', headers: getUserAuthHeaders() });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(getApiError(payload, 'Unable to load admins.', response.status));
 
@@ -705,7 +705,7 @@ export default function EventManagement() {
     try {
       const response = await fetch(`/eventManagement/api/companies/${encodeURIComponent(selectedAdminOrganizer.id)}/admins`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getUserAuthHeaders(true),
         body: JSON.stringify({
           fullName,
           phone,
@@ -934,10 +934,10 @@ export default function EventManagement() {
         </div>
       </header>
 
-      {loading && (
+      {!isCompaniesView && loading && (
         <div className="event-data-notice" role="status">Loading ticket sales data...</div>
       )}
-      {error && (
+      {!isCompaniesView && error && (
         <div className="event-data-notice event-data-error" role="alert">{error}</div>
       )}
       {companyListError && (
@@ -1115,13 +1115,12 @@ export default function EventManagement() {
               )}
             </div>
 
-            {isCompaniesView ? <div className="organizer-table-container">
+            {isCompaniesView && <div className="organizer-table-container">
                 <table className="organizer-summary-table">
                   <thead>
                     <tr>
                       <th>Event Organizer</th>
                       <th>Admins</th>
-                      <th>Tickets Booked</th>
                       <th>Company Status</th>
                       <th>Actions</th>
                     </tr>
@@ -1129,60 +1128,25 @@ export default function EventManagement() {
                   <tbody>
                     {organizerGroups.length === 0 ? (
                       <tr>
-                        <td colSpan={5}>
+                        <td colSpan={4}>
                           <div className="organizer-empty-state">
-                            {isLoadingOrganizerCompanies || loading
+                            {isLoadingOrganizerCompanies
                               ? 'Loading companies and organizer rows...'
                               : 'No companies match the selected filters.'}
                           </div>
                         </td>
                       </tr>
-                    ) : paginatedOrganizers.map((group) => {
-                      const isExpanded = selectedOrganizer === group.key;
-                      const ticketsPanelId = `organizer-tickets-${encodeURIComponent(group.key)}`;
+                    ) : paginatedOrganizers.map((group) => (
 
-                      return (
-                        <Fragment key={group.key}>
-                          <tr
-                            className={`organizer-clickable-row ${isExpanded ? 'is-expanded' : ''}`}
-                            tabIndex={0}
-                            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} tickets for ${group.organizer}`}
-                            aria-expanded={isExpanded}
-                            aria-controls={ticketsPanelId}
-                            onClick={() => setSelectedOrganizer(isExpanded ? null : group.key)}
-                            onKeyDown={(event) => {
-                              if (event.target !== event.currentTarget) return;
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                setSelectedOrganizer(isExpanded ? null : group.key);
-                              }
-                            }}
-                          >
+
+                          <tr key={group.key} className="organizer-clickable-row">
                             <td className="organizer-name-cell">
-                              <span className="organizer-name-toggle">
-                                <svg
-                                  className={`organizer-disclosure-icon ${isExpanded ? 'is-expanded' : ''}`}
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <polyline points="9 18 15 12 9 6" />
-                                </svg>
-                                <span>
-                                  {group.organizer}
-                                  {group.branchNames.length > 0 && <small className="organizer-branch-name">{group.branchNames.join(', ')}</small>}
-                                </span>
+                              <span>
+                                {group.organizer}
+                                {group.branchNames.length > 0 && <small className="organizer-branch-name">{group.branchNames.join(', ')}</small>}
                               </span>
                             </td>
                             <td className="organizer-admin-count">{group.admins ?? '—'}</td>
-                            <td className="organizer-count-cell">{group.ticketCount}</td>
                             <td>
                               <span className={`organizer-qr-status ${group.status === true ? 'company-status-active' : group.status === false ? 'company-status-inactive' : ''}`}>
                                 {group.status === true ? 'Active' : group.status === false ? 'Inactive' : 'Not provided'}
@@ -1231,65 +1195,11 @@ export default function EventManagement() {
                               </div>
                             </td>
                           </tr>
-                          {isExpanded && (
-                            <tr className="organizer-expanded-row">
-                              <td colSpan={5}>
-                                <section className="organizer-tickets-panel" id={ticketsPanelId} aria-label={`Tickets for ${group.organizer}`}>
-                                  <div className="organizer-tickets-heading">
-                                    <div>
-                                      <h3>Tickets for {group.organizer}</h3>
-                                      <p>{group.transactions.length} bookings · {group.ticketCount} tickets</p>
-                                    </div>
-                                    <button type="button" className="organizer-collapse-button" onClick={() => setSelectedOrganizer(null)}>
-                                      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                        <polyline points="18 15 12 9 6 15" />
-                                      </svg>
-                                      Collapse
-                                    </button>
-                                  </div>
-                                  <div className="organizer-ticket-list" role="table" aria-label="Organizer tickets">
-                                    <div className="organizer-ticket-labels" role="row">
-                                      <span role="columnheader">Customer</span>
-                                      <span role="columnheader">Event &amp; booking</span>
-                                      <span role="columnheader">Voucher</span>
-                                      <span role="columnheader">Qty &amp; total</span>
-                                      <span role="columnheader">Status</span>
-                                      <span role="columnheader">Action</span>
-                                    </div>
-                                    {group.transactions.length > 0 ? group.transactions.map((txn) => (
-                                      <div className="organizer-ticket-row" role="row" key={txn.id}>
-                                        <div className="organizer-ticket-customer" role="cell">
-                                          <strong>{txn.customerName}</strong>
-                                          <span>{txn.customerContact || 'No contact'}</span>
-                                        </div>
-                                        <div className="organizer-ticket-event" role="cell">
-                                          <strong>{txn.eventName}</strong>
-                                          <span>{formatDateTimeSplit(txn.bookingDateTime)}</span>
-                                        </div>
-                                        <span className="organizer-ticket-voucher" role="cell">{txn.voucherCode}</span>
-                                        <div className="organizer-ticket-total" role="cell">
-                                          <strong>{txn.quantity} {txn.quantity === 1 ? 'ticket' : 'tickets'}</strong>
-                                          <span>{txn.totalPrice.toFixed(2)} ETB</span>
-                                        </div>
-                                        <span role="cell">{getStatusBadge(txn.status)}</span>
-                                        <span className="organizer-ticket-action" role="cell">
-                                          <button type="button" className="btn btn-view" onClick={() => setSelectedTicket(txn)}>View</button>
-                                        </span>
-                                      </div>
-                                    )) : (
-                                      <div className="organizer-tickets-empty">No ticket transactions are available for this company.</div>
-                                    )}
-                                  </div>
-                                </section>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
+                    ))}
                   </tbody>
                 </table>
-            </div> : <div className="table-container">
+            </div>}
+            {!isCompaniesView && <div className="table-container">
               <table className="organizer-tickets-table">
                 <thead>
                   <tr>
@@ -1683,11 +1593,7 @@ export default function EventManagement() {
             </div>
 
             <div className="organizer-company-details-body" style={{ display: 'grid', gap: '16px', padding: '18px', background: '#fbfdff' }}>
-              <div className="organizer-company-detail-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
-                <div style={{ display: 'flex', minHeight: '100px', flexDirection: 'column', justifyContent: 'space-between', border: '1px solid #e2e8f0', borderLeft: '3px solid #8b182c', borderRadius: '10px', padding: '16px', background: '#ffffff', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.055)' }}>
-                  <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Tickets Booked</span>
-                  <strong style={{ color: '#172033', fontSize: '24px', lineHeight: 1 }}>{selectedOrganizerDetails.ticketCount}</strong>
-                </div>
+              <div className="organizer-company-detail-stats" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' }}>
                 <div style={{ display: 'flex', minHeight: '100px', flexDirection: 'column', justifyContent: 'space-between', border: '1px solid #e2e8f0', borderLeft: '3px solid #8b182c', borderRadius: '10px', padding: '16px', background: '#ffffff', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.055)' }}>
                   <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Company Status</span>
                   <strong style={{ color: selectedOrganizerDetails.status === true ? '#15803d' : selectedOrganizerDetails.status === false ? '#b91c1c' : '#64748b', fontSize: '18px', lineHeight: 1 }}>

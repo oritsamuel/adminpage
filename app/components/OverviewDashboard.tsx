@@ -57,6 +57,7 @@ function metric(label: string, value: number | string): Metric {
 
 export default function OverviewDashboard() {
   const [account, setAccount] = useState<AdminAccount | null>(null);
+  const [firstName, setFirstName] = useState("");
   const [today, setToday] = useState("");
   const [ugcActivity, setUgcActivity] = useState<UGCActivity | null>(null);
   const [ugcError, setUgcError] = useState("");
@@ -72,8 +73,9 @@ export default function OverviewDashboard() {
         year: "numeric",
       }));
       try {
-        const session = JSON.parse(localStorage.getItem(sessionStorageKey) || "{}") as { id?: string };
+        const session = JSON.parse(localStorage.getItem(sessionStorageKey) || "{}") as { id?: string; firstName?: string };
         setAccount(readAccounts().find((user) => user.id === session.id) || null);
+        setFirstName(session.firstName || "");
       } catch {
         localStorage.removeItem(sessionStorageKey);
       }
@@ -165,7 +167,7 @@ export default function OverviewDashboard() {
         <header className="mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-[#dce4e5] pb-6">
           <div>
             {today && <p className="mb-3 text-xs font-bold tracking-[0.18em] text-[#e0784f] uppercase">{today}</p>}
-            <h2 className="text-4xl font-semibold text-[#183c3d] md:text-5xl">Good morning, {account?.name || "there"}</h2>
+            <h2 className="text-4xl font-semibold text-[#183c3d] md:text-5xl">Hello {firstName || account?.name || "there"}</h2>
             <p className="mt-3 text-sm text-[#738184]">Your operation at a glance.</p>
           </div>
           {account && <span className="rounded-md border border-[#dce4e5] bg-white px-3 py-2 text-xs font-semibold text-[#607071]">{account.role}</span>}

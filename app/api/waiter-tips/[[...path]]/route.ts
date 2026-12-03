@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { getUserBearerAuthorization } from "@/app/api/_utils/userBearer";
 
 const API_URL = process.env.HULUBEJE_API_BASE_URL ?? "https://v7-hulubeje.cnetcommerce.com";
-const BEARER_TOKEN = process.env.HULUBEJE_BEARER_TOKEN;
 const LOCAL_PREFIX = "/api/waiter-tips";
 
 function getUpstreamPath(request: Request, method: "GET" | "POST" | "PUT") {
@@ -37,10 +37,11 @@ async function forwardRequest(request: Request, method: "GET" | "POST" | "PUT") 
     return NextResponse.json({ message: "Waiter Tips endpoint not found." }, { status: 404 });
   }
 
-  if (!BEARER_TOKEN) {
+  const authorization = getUserBearerAuthorization(request);
+  if (!authorization) {
     return NextResponse.json(
-      { message: "HULUBEJE_BEARER_TOKEN is not configured on the server." },
-      { status: 500 },
+      { message: "A logged-in user's bearer token is required." },
+      { status: 401 },
     );
   }
 
@@ -48,7 +49,7 @@ async function forwardRequest(request: Request, method: "GET" | "POST" | "PUT") 
     const response = await fetch(`${API_URL}${upstreamUrl}`, {
       method,
       headers: {
-        Authorization: `Bearer ${BEARER_TOKEN}`,
+        Authorization: authorization,
         ...(method !== "GET" ? { "Content-Type": "application/json" } : {}),
       },
       ...(method !== "GET" ? { body: await request.text() } : {}),
