@@ -57,7 +57,7 @@ function getApiError(payload: unknown, fallback: string, status?: number) {
     if (messages.length) return messages.join(" ");
   }
   if (typeof record.message === "string" && record.message.trim()) return record.message;
-  if (status === 401) return "The server-configured Hulubeje bearer token is invalid or expired.";
+  if (status === 401) return "Hulubeje rejected your login token. Please sign in again.";
   if (status === 403) return "Your account is not authorized to manage waiter tips.";
   return fallback;
 }

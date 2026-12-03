@@ -100,7 +100,7 @@ function encodeBase64Url(value: string) {
 
 function getApiError(payload: unknown, fallback: string, status?: number) {
   if (!payload || typeof payload !== 'object') {
-    if (status === 401) return 'The server-configured Hulubeje bearer token is invalid or expired.';
+    if (status === 401) return 'Hulubeje rejected your login token. Please sign in again.';
     return fallback;
   }
   const record = payload as Record<string, unknown>;
@@ -109,7 +109,7 @@ function getApiError(payload: unknown, fallback: string, status?: number) {
     const messages = record.errorMessages.filter((message): message is string => typeof message === 'string');
     if (messages.length) return messages.join(' ');
   }
-  if (status === 401) return 'The server-configured Hulubeje bearer token is invalid or expired.';
+  if (status === 401) return 'Hulubeje rejected your login token. Please sign in again.';
   return fallback;
 }
 
