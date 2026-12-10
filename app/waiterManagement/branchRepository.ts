@@ -45,25 +45,13 @@ export function buildTippingUrl(companyId: number | string, branchId: number | s
     return "";
   }
 
-  const configuredBaseUrl = (
-    process.env.NEXT_PUBLIC_TIP_FRONTEND_URL
-    ?? process.env.WAITER_APP_URL
-    ?? process.env.NEXT_PUBLIC_WAITER_APP_URL
-  )?.trim();
-
-  const baseUrl = configuredBaseUrl ?? (
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://waiters-tip.vercel.app"
-  );
-
   const payload = {
     companyId: safeCompanyId,
     branchId: safeBranchId,
     branchCode: safeBranchId,
   };
 
-  const url = new URL(baseUrl);
+  const url = new URL("https://waiter-tip.hulubeje.com");
   url.pathname = "/tip";
   url.search = "";
   url.hash = "";
