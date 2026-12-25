@@ -24,7 +24,7 @@ export type BranchRecord = {
   phone: string;
   adminList: AdminListItem[];
 };
-
+ 
 function encodeBase64Url(data: string) {
   if (typeof Buffer !== "undefined") {
     return Buffer.from(data, "utf8").toString("base64");

@@ -42,6 +42,7 @@ type BranchOption = { id: string; name: string };
 type OrganizerCompany = {
   id: string;
   name: string;
+  branchId?: string;
   branchName: string;
   admins?: number;
   status: boolean | null;
@@ -80,7 +81,7 @@ function extractOptionList(payload: unknown, kind: 'company' | 'branch'): { id: 
     const item = entry as Record<string, unknown>;
     const id = kind === 'company'
       ? item.id ?? item.merchantId ?? item.companyId ?? item.company_id
-      : item.id ?? item.branchId ?? item.branch_id;
+      : item.id ?? item.branchId ?? item.branch_id ?? item.branchCode ?? item.branch_code;
     const name = kind === 'company'
       ? item.name ?? item.merchantName ?? item.companyName ?? item.title
       : item.name ?? item.branchName ?? item.branch;
@@ -178,7 +179,7 @@ export default function EventManagement() {
   const [companyAdmins, setCompanyAdmins] = useState<CompanyAdmin[]>([]);
   const [isLoadingCompanyAdmins, setIsLoadingCompanyAdmins] = useState(false);
   const [companyAdminsError, setCompanyAdminsError] = useState('');
-  const [selectedAdminOrganizer, setSelectedAdminOrganizer] = useState<{ id: string; name: string; branchId: string; branchName: string } | null>(null);
+  const [selectedAdminOrganizer, setSelectedAdminOrganizer] = useState<{ id: string; name: string } | null>(null);
   const [adminFullName, setAdminFullName] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
   const [adminRemark, setAdminRemark] = useState('');
@@ -391,6 +392,22 @@ export default function EventManagement() {
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(getApiError(payload, 'Unable to add company.', response.status));
+      setOrganizerCompanies((current) => {
+        const nextCompany: OrganizerCompany = {
+          id: companyId,
+          name: companyName.trim(),
+          branchId,
+          branchName: branchName.trim(),
+          status: null,
+        };
+        const existingIndex = current.findIndex((company) =>
+          company.id === nextCompany.id && company.branchId === nextCompany.branchId,
+        );
+        if (existingIndex < 0) return [...current, nextCompany];
+        return current.map((company, index) => index === existingIndex
+          ? { ...company, ...nextCompany }
+          : company);
+      });
       setIsAddCompanyOpen(false);
     } catch (createError) {
       setCompanyError(createError instanceof Error ? createError.message : 'Unable to add company.');
@@ -426,6 +443,7 @@ export default function EventManagement() {
           if (!candidate || typeof candidate !== 'object') return [];
           const item = candidate as Record<string, unknown>;
           const id = item.id ?? item.companyId ?? item.companyCode ?? item.company_id;
+          const branchId = item.branchId ?? item.branch_id ?? item.branchCode ?? item.branch_code;
           const name = item.companyName ?? item.name;
           if (id === undefined || id === null || typeof name !== 'string' || !name.trim()) return [];
 
@@ -443,6 +461,7 @@ export default function EventManagement() {
           return [{
             id: String(id),
             name: name.trim(),
+            branchId: branchId === undefined || branchId === null || branchId === '' ? undefined : String(branchId),
             branchName: typeof item.branchName === 'string' ? item.branchName.trim() : '',
             admins: Number.isFinite(admins) ? admins : undefined,
             status,
@@ -682,17 +701,26 @@ export default function EventManagement() {
     }
   };
 
+  const openAddAdmin = (group: OrganizerGroup) => {
+    if (!group.organizerId) return;
+
+    setSelectedAdminOrganizer({
+      id: group.organizerId,
+      name: group.organizer,
+    });
+    setAdminFullName('');
+    setAdminPhone('');
+    setAdminRemark('');
+    setAdminError('');
+    setAdminSuccess('');
+  };
+
   const handleAddAdmin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedAdminOrganizer) return;
 
     const fullName = adminFullName.trim();
     const phone = adminPhone.trim();
-    if (!selectedAdminOrganizer.branchId) {
-      setAdminError('A branch ID is not available for this company.');
-      setAdminSuccess('');
-      return;
-    }
     if (!fullName || !phone) {
       setAdminError("Please enter the admin's full name and phone number.");
       setAdminSuccess('');
@@ -710,7 +738,6 @@ export default function EventManagement() {
           fullName,
           phone,
           remark: adminRemark.trim(),
-          branchId: selectedAdminOrganizer.branchId,
         }),
       });
       const payload: unknown = await response.json().catch(() => null);
@@ -835,6 +862,9 @@ export default function EventManagement() {
     group.organizerId = company.id;
     group.admins = company.admins;
     group.status = company.status;
+    if (company.branchId && !group.branchIds.includes(company.branchId)) {
+      group.branchIds.push(company.branchId);
+    }
     if (company.branchName && !group.branchNames.includes(company.branchName)) {
       group.branchNames.push(company.branchName);
     }
@@ -1167,26 +1197,13 @@ export default function EventManagement() {
                                 <button
                                   type="button"
                                   className="btn organizer-add-admin-button"
-                                  disabled={!group.organizerId || !group.branchIds.length || isAddingAdmin}
+                                  disabled={!group.organizerId || isAddingAdmin}
                                   title={!group.organizerId
                                     ? 'Organizer company ID is not available'
-                                    : !group.branchIds.length
-                                      ? 'Branch ID is not available from transaction data'
-                                      : `Add an admin for ${group.organizer}`}
+                                    : `Add an admin for ${group.organizer}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    if (!group.organizerId) return;
-                                    setSelectedAdminOrganizer({
-                                      id: group.organizerId,
-                                      name: group.organizer,
-                                      branchId: group.branchIds[0] ?? '',
-                                      branchName: group.branchNames.join(', '),
-                                    });
-                                    setAdminFullName('');
-                                    setAdminPhone('');
-                                    setAdminRemark('');
-                                    setAdminError('');
-                                    setAdminSuccess('');
+                                    void openAddAdmin(group);
                                   }}
                                 >
                                   <span aria-hidden="true">+</span>
@@ -1509,7 +1526,7 @@ export default function EventManagement() {
                 <div>
                   <label className="mb-2 block text-[16px] font-medium text-[#2f2b29]">Company</label>
                   <input
-                    value={`${selectedAdminOrganizer.name}${selectedAdminOrganizer.branchName ? ` | ${selectedAdminOrganizer.branchName}` : ''}`}
+                    value={selectedAdminOrganizer.name}
                     readOnly
                     className="h-[54px] w-full rounded-[14px] border border-[#d8d1ce] bg-[#f5f2f1] px-4 text-[18px] text-[#2f2b29] outline-none"
                   />
