@@ -72,7 +72,7 @@ body {
 
 .event-dashboard .header h1 span { color: #7d182b; }
 .event-dashboard .header p { margin: 0.3rem 0 0; color: #64748b; font-size: 0.9rem; }
-.event-dashboard .logo-image { max-height: 3rem; object-fit: contain; }
+.event-dashboard .logo-image { max-height: 2rem; object-fit: contain; }
 
 .event-dashboard .glass-panel,
 .event-dashboard .stat-card {

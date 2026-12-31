@@ -115,7 +115,7 @@ export default function AdminShell({ children }: AdminShellProps) {
           <button type="button" onClick={() => setMobileNavOpen(true)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#607071] hover:bg-[#edf2ef] md:hidden" aria-label="Open navigation menu" aria-expanded={mobileNavOpen}>
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
-          <Image src="/logo.png" alt="Company logo" width={130} height={40} priority className="h-auto w-[104px] sm:w-auto" />
+          <Image src="/HB dark.png" alt="Company logo" width={130} height={20} priority className="h-auto w-[120px] sm:w-[130px]" />
         </div>
         <h1 className="absolute left-1/2 hidden -translate-x-1/2 text-lg font-semibold tracking-[-0.02em] text-[#183c3d] sm:block md:text-xl">
           {activePageTitle}
@@ -221,7 +221,7 @@ export default function AdminShell({ children }: AdminShellProps) {
             </div>
           </div>
           {!compactSidebar && <div className="mt-auto rounded-2xl p-4">
-            <Image src="/logo2.png" alt="Company logo" width={130} height={50} className="h-auto w-auto" />
+            <Image src="/logo2.png" alt="Company logo" width={130} height={50} className="h-auto w-[96px]" />
           </div>}
         </nav>
       </aside>

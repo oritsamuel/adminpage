@@ -960,7 +960,7 @@ export default function EventManagement() {
           <p>{isCompaniesView ? 'Companies and organizers registered for events.' : 'Real-time overview of ticket sales and revenue.'}</p>
         </div>
         <div className="logo-container">
-          <Image src="/logo.png" alt="Event Logo" width={170} height={60} className="logo-image h-auto w-auto" />
+          <Image src="/HB dark.png" alt="Company logo" width={170} height={60} className="logo-image h-auto w-auto" />
         </div>
       </header>
 
